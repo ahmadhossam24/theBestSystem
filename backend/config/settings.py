@@ -1,4 +1,4 @@
-"""Stage 24 authentication and organization foundation; business row APIs deferred."""
+"""Stage 25 persistent data, authentication and organization foundation."""
 import os
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
@@ -100,7 +100,7 @@ SESSION_COOKIE_AGE = 12 * 60 * 60
 SESSION_SAVE_EVERY_REQUEST = False
 CSRF_COOKIE_HTTPONLY = True
 CSRF_FAILURE_VIEW = "operations.stage24_http.csrf_failure"
-DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 4 * 1024 * 1024
 AUTH_PASSWORD_VALIDATORS[1]["OPTIONS"]["min_length"] = 6 if DEBUG else 12
 # Stage 28 must configure trusted proxy HTTPS headers and actual TLS. Never
 # trust client-provided forwarded-for headers for auth throttling.

@@ -1,4 +1,4 @@
-"""Operations database models. Business row HTTP operations remain deferred.
+"""Operations database models. Business services use scope-checked API transactions.
 
 PostgreSQL-specific cross-scope constraints live in migration 0002.
 Use service transactions for writes; model.save() alone is not authorization.
@@ -353,6 +353,8 @@ class CustomerRow(Identity):
             models.Index(fields=["team", "general_table", "general_entered_at", "row_number"], name="row_general_date_ix"),
             models.Index(fields=["team", "trash_previous_table", "trash_at"], name="row_trash_date_ix"),
             models.Index(fields=["team", "batch"], name="row_batch_ix"),
+            models.Index(fields=["team","origin_table","row_number"], name="row_dataset_number_ix"),
+            models.Index(fields=["team","general_table","row_number"], name="row_general_number_ix"),
         ]
 
 

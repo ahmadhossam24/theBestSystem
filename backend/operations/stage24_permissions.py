@@ -86,7 +86,7 @@ def permissions(request,team_id):
     if action=="resetAgent":
         if "entries" in d or "confirmedReplaced" in d:
             bad("Unexpected fields.")
-        ColumnPermission.objects.filter(team=team,table=table,agent=agent).delete()
+        ColumnPermission.objects.filter(team=team,table=table,agent=agent,column__state="active").delete()
         count=0
     else:
         entries=d.get("entries")

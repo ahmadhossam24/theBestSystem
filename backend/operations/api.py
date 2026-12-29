@@ -41,7 +41,7 @@ def error_handler(exc, context):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def health(request):
-    return success({"service": "operations", "stage": 24, "status": "ok"})
+    return success({"service": "operations", "stage": 25, "status": "ok"})
 
 
 @api_view(["GET"])
@@ -51,8 +51,8 @@ def ready(request):
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
-        if ("operations", "0003_loginratebucket") not in MigrationRecorder(connection).applied_migrations():
+        if ("operations", "0004_customerrow_row_dataset_number_ix_and_more") not in MigrationRecorder(connection).applied_migrations():
             return failure("unavailable", "Database schema is not ready.", 503)
     except DatabaseError:
         return failure("unavailable", "Database is not ready.", 503)
-    return success({"database": "ready", "schema": "stage24"})
+    return success({"database": "ready", "schema": "stage25"})

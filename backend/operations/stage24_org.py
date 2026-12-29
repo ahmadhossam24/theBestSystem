@@ -289,6 +289,7 @@ def user_detail(request,pk):
     a=request.actor
     u=user_target(a,pk,own=True)
     d=object_body(request,["username","displayName","role","branchId","teamId"])
+    edit_op=uuid4()
     previous=(u.role,u.branch_id,u.team_id)
     previous_teams=user_team_ids(u)
     role=role_value(d.get("role",u.role))
@@ -300,11 +301,10 @@ def user_detail(request,pk):
     if "username" in d:
         username=validated_username(d["username"])
         check_username_available(u,username)
-        # The accepted frontend stores assignment by username, not a user FK.
-        # Stage 25/26 must implement the corresponding audited row command.
-        # Never silently orphan an existing assignment in a populated DB.
-        if username!=u.username and CustomerCell.objects.filter(column__key="agent",value__iexact=u.username).exists():
-            blocked("This username has retained customer assignments. Rename support for populated tables follows in the data stages.")
+        # Preserve all retained fixed Agent assignments atomically. The helper
+        # refuses cross-scope, old unauthorized, or actively leased records.
+        from .stage25_lifecycle import rename_assignments
+        rename_assignments(a,u.username,username,edit_op)
         u.username=username
     if "displayName" in d:
         u.display_name=display_name_value(d["displayName"],u.username)
@@ -316,7 +316,7 @@ def user_detail(request,pk):
         u.historical_view=u.historical_export=False
         revoke_user(u)
     u.save()
-    change(a,"user.edit",u,details={"placementChanged":moved},teams=previous_teams+user_team_ids(u))
+    change(a,"user.edit",u,details={"placementChanged":moved},teams=previous_teams+user_team_ids(u),op=edit_op)
     return public_user(u)
 
 
@@ -398,7 +398,9 @@ def audit_list(request):
     qs=AuditEvent.objects.filter(type__in=[
         "auth.login","auth.logout","branch.create","branch.edit","branch.delete","branch.restore",
         "team.create","team.edit","team.delete","team.restore","user.create","user.edit","user.delete",
-        "user.restore","user.resetPassword","user.historicalAccess","permissions.update"])
+        "user.restore","user.resetPassword","user.historicalAccess","permissions.update",
+        "table.create","table.update","table.delete","table.restore","column.create","column.update","column.delete","column.restore","column.purge",
+        "rows.import","rows.transfer","rows.trash","rows.bulk","dataset.archiveRows","dataset.restoreRows","dataset.archiveBatches","dataset.restoreBatches","trash.restore","view.publish","view.clear"])
     if a.role==Role.BRANCH_ADMIN:
         qs=qs.filter(branch_id=a.branch_id)
     elif a.role==Role.TEAM_ADMIN:
