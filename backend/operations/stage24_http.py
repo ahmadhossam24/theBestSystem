@@ -114,7 +114,7 @@ def deleted_filter(request):
     return v == "true"
 
 
-def endpoint(methods, *, authenticated=True, serial=True):
+def endpoint(methods, *, authenticated=True, serial=True, team_scoped=False, read=False, actor_scoped=False, work_rate=False):
     def deco(fn):
         @wraps(fn)
         def wrapped(request,*args,**kwargs):
@@ -123,14 +123,22 @@ def endpoint(methods, *, authenticated=True, serial=True):
                 r["Allow"]=", ".join(methods)
                 return no_store(r)
             try:
+                if work_rate:
+                    from .stage24_auth import require_actor,rate_check
+                    rate_actor=require_actor(request)
+                    rate_check(request,str(rate_actor.pk),purpose="collaboration",ip_limit=90000,account_limit=1800)
                 # Serialize account/org/permission mutations AND current actor checks.
                 # Only a short transaction, never hold across external network calls.
                 if serial:
                     with transaction.atomic():
-                        OrganizationState.objects.select_for_update().get(pk=1)
+                        from .stage26_locks import global_guard,scoped_guards
+                        scoped=team_scoped or actor_scoped
+                        global_guard(shared=scoped)
+                        if not scoped:OrganizationState.objects.select_for_update().get(pk=1)
                         if authenticated:
                             from .stage24_auth import require_actor
                             request.actor = require_actor(request)
+                            if scoped:scoped_guards(request.actor,kwargs,actor_scoped=actor_scoped,read=read or request.method=="GET")
                         result = fn(request,*args,**kwargs)
                 else:
                     result=fn(request,*args,**kwargs)

@@ -400,7 +400,7 @@ def audit_list(request):
         "team.create","team.edit","team.delete","team.restore","user.create","user.edit","user.delete",
         "user.restore","user.resetPassword","user.historicalAccess","permissions.update",
         "table.create","table.update","table.delete","table.restore","column.create","column.update","column.delete","column.restore","column.purge",
-        "rows.import","rows.transfer","rows.trash","rows.bulk","dataset.archiveRows","dataset.restoreRows","dataset.archiveBatches","dataset.restoreBatches","trash.restore","view.publish","view.clear"])
+        "row.undo","rows.import","rows.transfer","rows.trash","rows.bulk","dataset.archiveRows","dataset.restoreRows","dataset.archiveBatches","dataset.restoreBatches","trash.restore","view.publish","view.clear"])
     if a.role==Role.BRANCH_ADMIN:
         qs=qs.filter(branch_id=a.branch_id)
     elif a.role==Role.TEAM_ADMIN:

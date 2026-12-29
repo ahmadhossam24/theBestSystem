@@ -41,7 +41,7 @@ def error_handler(exc, context):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def health(request):
-    return success({"service": "operations", "stage": 25, "status": "ok"})
+    return success({"service": "operations", "stage": 26, "status": "ok"})
 
 
 @api_view(["GET"])
@@ -55,4 +55,4 @@ def ready(request):
             return failure("unavailable", "Database schema is not ready.", 503)
     except DatabaseError:
         return failure("unavailable", "Database is not ready.", 503)
-    return success({"database": "ready", "schema": "stage25"})
+    return success({"database": "ready", "schema": "stage26"})

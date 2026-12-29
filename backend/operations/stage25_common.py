@@ -62,7 +62,7 @@ def revision(team):
 
 def snapshot_key(actor,team,now):
     start,end=cairo_window(now)
-    return command_fingerprint({"team":str(team.pk),"revisions":revision(team),"actor":str(actor.pk),
+    return command_fingerprint({"team":str(team.pk),"revisions":{k:v for k,v in revision(team).items() if k!="leases"},"actor":str(actor.pk),
         "auth":str(actor.auth_revision),"window":[start.isoformat(),end.isoformat()]})
 
 def schema_check(table,d):
@@ -192,11 +192,11 @@ def retained_rows(t):
     if t.kind==TableKind.DATASET: return q.filter(origin_table=t,origin_kind=TableKind.DATASET)
     return q.filter(general_table=t,trash_at=None)
 
-def write_cell(actor,row,c,value,op,t,kind="edit"):
+def write_cell(actor,row,c,value,op,t,kind="edit",metadata=None):
     old=CustomerCell.objects.filter(row=row,column=c).first()
     before=old.value if old else ""
     if before==value: return False
-    h=history(actor,row,kind,op,t,column=c,column_label=c.label,before=before,after=value)
+    h=history(actor,row,kind,op,t,column=c,column_label=c.label,before=before,after=value,metadata=metadata or {})
     CustomerCell.objects.update_or_create(team=row.team,row=row,column=c,defaults={"value":value,"last_mutation":h})
     return True
 

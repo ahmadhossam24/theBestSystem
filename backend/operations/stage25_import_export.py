@@ -130,7 +130,7 @@ def warnings(t,cols,rows,now,numeric):
     return {"duplicateRowsInFile":duplicate,"rowsMatchingActivePhones":sum(bool(x&existing) for x in nums),
             "numericWorkbookCellsWithoutExplicitZeroMask":numeric}
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True)
 def imports(request,pk,preview=False):
     a=request.actor;admin(a);t=table_for(a,pk);now=timezone.now()
     d=object_body(request,IMPORT_FIELDS,["filename","expectedSchemaRevision"])
@@ -178,7 +178,7 @@ def xlsx_result(header,rows,filename):
     return {"filename":filename,"contentType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "base64":base64.b64encode(buf.getvalue()).decode("ascii"),"count":len(rows)}
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True,read=True)
 def exports(request,pk):
     a=request.actor;admin(a);t=table_for(a,pk);now=timezone.now()
     d=object_body(request,[*QUERY_FIELDS,"allDates","includeDeletedColumns","rowIds","archiveScope","batchId"])

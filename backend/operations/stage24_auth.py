@@ -65,8 +65,8 @@ def audit(actor, kind, target_type, target_id, *, branch_id=None, team_id=None, 
 def revoke_user(user):
     WorkSession.objects.filter(actor=user,revoked_at=None).update(revoked_at=timezone.now())
     user.auth_revision+=1
-    # Stage 26 cleans up/fences revoked session leases at acquisition. Do not
-    # silently transfer live reservation ownership or erase retained history.
+    from .stage26_work import release_session_work
+    release_session_work(actor_id=user.pk)
 
 
 def session_actor(request):
@@ -100,6 +100,8 @@ def password_valid(password, user):
 def bootstrap_director(username,display_name,password):
     from .stage24_org import validated_username, display_name_value
     with transaction.atomic():
+        from .stage26_locks import global_guard
+        global_guard()
         OrganizationState.objects.select_for_update().get(pk=1)
         if User.objects.exists():
             blocked("The system is already set up.")
@@ -129,12 +131,17 @@ def login(request):
     password=str_value(d["password"],128,"password")
     rate_check(request,username)
     with transaction.atomic():
+        from .stage26_locks import global_guard
+        global_guard()
         OrganizationState.objects.select_for_update().get(pk=1)
         u=authenticate(request,username=username,password=password)
         if not active_actor(u):
             return problem_response(Problem("unauthenticated","Wrong username or password.",401))
         if request.session.session_key:
-            WorkSession.objects.filter(session_digest=digest("session",request.session.session_key),revoked_at=None).update(revoked_at=timezone.now())
+            old_digest=digest("session",request.session.session_key)
+            WorkSession.objects.filter(session_digest=old_digest,revoked_at=None).update(revoked_at=timezone.now())
+            from .stage26_work import release_session_work
+            release_session_work(session_digest=old_digest)
         request.session.flush()
         django_login(request,u)
         request.session.set_expiry(SESSION_AGE)
@@ -156,7 +163,10 @@ def logout(request):
     object_body(request)
     u=session_actor(request)
     if request.session.session_key:
-        WorkSession.objects.filter(session_digest=digest("session",request.session.session_key),revoked_at=None).update(revoked_at=timezone.now())
+        old_digest=digest("session",request.session.session_key)
+        WorkSession.objects.filter(session_digest=old_digest,revoked_at=None).update(revoked_at=timezone.now())
+        from .stage26_work import release_session_work
+        release_session_work(session_digest=old_digest)
     if u:
         audit(u,"auth.logout","user",u.pk,branch_id=u.branch_id,team_id=u.team_id)
     django_logout(request)

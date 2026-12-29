@@ -59,4 +59,16 @@ for route,view in (("transfers",life.transfers),("bulk",life.bulk),("archive",li
     urlpatterns.extend([path(f"api/v1/tables/<uuid:pk>/{route}/preview/",view,{"preview":True}),
                         path(f"api/v1/tables/<uuid:pk>/{route}/",view)])
 
+from operations import stage26_work as work,stage26_undo
+urlpatterns += [
+    path("api/v1/work/me/",work.mine),
+    path("api/v1/work/release/",work.release),
+    path("api/v1/teams/<uuid:team_id>/live-state/",work.live_state),
+    path("api/v1/tables/<uuid:pk>/next-available/",work.next_available),
+    path("api/v1/tables/<uuid:pk>/rows/snapshot/",work.visible_snapshot),
+    path("api/v1/tables/<uuid:pk>/rows/<uuid:row_id>/undo/",stage26_undo.undo),
+]
+for action in ("acquire","renew","recover"):
+    urlpatterns.append(path(f"api/v1/tables/<uuid:pk>/rows/<uuid:row_id>/work/{action}/",work.action,{"action":action}))
+
 urlpatterns.append(re_path(r"^api/v1/(?P<unmatched>.*)$",unknown_api))

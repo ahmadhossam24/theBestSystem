@@ -33,5 +33,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  collaboration:
+    build: .
+    env_file: .env
+    command: ["python", "manage.py", "run_collaboration"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 volumes:
   ops_pgdata:

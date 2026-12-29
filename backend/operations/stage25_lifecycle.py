@@ -11,7 +11,7 @@ from .stage25_import_export import xlsx_result,MAX_EXPORT,check_export_text
 COMMON=["rowIds","expectedSchemaRevision","operationId","previewToken"]
 
 def raw_intent(t,d):
-    return {"table":str(t.pk),**{k:v for k,v in d.items() if k not in ("operationId","previewToken")}}
+    return {"table":str(t.pk),**{k:v for k,v in d.items() if k not in ("operationId","previewToken","reservationToken","editToken")}}
 
 def version_intent(raw,rows,**extra):
     return {**raw,"rowVersions":{str(r.pk):str(r.version) for r in rows},**extra}
@@ -38,10 +38,10 @@ def target_general(actor,t,target_id):
 def lock_status(rows,now):
     return set(active_leases(rows,now).values_list("work_id",flat=True))
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True)
 def transfers(request,pk,preview=False):
     a=request.actor;t=table_for(a,pk);now=timezone.now()
-    d=object_body(request,[*COMMON,"targetTableId","action"],["rowIds","expectedSchemaRevision","action"])
+    d=object_body(request,[*COMMON,"targetTableId","action","reservationToken"],["rowIds","expectedSchemaRevision","action"])
     action=d["action"]
     if action not in ("transfer","trash"):bad("Invalid transfer action.")
     if action=="trash":
@@ -55,13 +55,24 @@ def transfers(request,pk,preview=False):
     schema_check(t,d)
     rows=selected(active_membership_queryset(t,now),ids_list(d["rowIds"]))
     effective=version_intent(intent,rows,targetSchema=str(target.schema_revision) if target else None)
-    locked=lock_status(rows,now)
+    # A reservation owned by this exact session/token may transfer after
+    # acknowledged save/release of its edit lock. All other work blocks.
+    from .stage26_work import session_for,matching,remove_leases,memberships
+    session=session_for(request,now)
+    locked=set()
+    owned=[]
+    for lease in active_leases(rows,now).select_related("work"):
+        if lease.kind==LeaseKind.RESERVATION and matching(lease,session,d.get("reservationToken")):owned.append(lease)
+        else:locked.add(lease.work_id)
     if preview:
         # Generic reconfirmation: no unauthorized destination identity or values.
         return {"affectedCount":len(rows),"lockedCount":len(locked),"unlockedRowIds":[str(r.pk) for r in rows if r.pk not in locked],
             "requiresConfirmation":True,"previewToken":sign_preview(request,cmd,effective,t.team,now)}
-    check_preview(request,d.get("previewToken"),cmd,effective,t.team,now);unlocked(rows,now)
+    check_preview(request,d.get("previewToken"),cmd,effective,t.team,now)
+    if locked:raise Problem("locked","Selected records have active work. Release it first.",423)
     changed=0
+    released=False
+    owned_ids={x.work_id:x.pk for x in owned}
     for r in rows:
         old=r.general_table or r.trash_previous_table
         if target and r.general_table_id==target.pk and not r.trash_at:continue
@@ -70,9 +81,13 @@ def transfers(request,pk,preview=False):
         bump(r);changed+=1
         history(a,r,action,op,t,from_table=old,to_table=target,from_table_name=old.name if old else "",
             to_table_name=target.name if target else "")
-    return finish(a,op,cmd,fp,t.team,{"count":changed,"unchanged":len(rows)-changed},table=t)
+        # Keep reservation across memberships if still visible. An inaccessible
+        # row cannot remain active work after explicit transfer/Trash.
+        if r.pk in owned_ids and not memberships(a,r,now):
+            remove_leases(WorkLease.objects.filter(pk=owned_ids[r.pk]));released=True
+    return finish(a,op,cmd,fp,t.team,{"count":changed,"unchanged":len(rows)-changed,**({"reservationReleased":True} if released else {})},table=t)
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True)
 def bulk(request,pk,preview=False):
     a=request.actor;admin(a);t=table_for(a,pk);now=timezone.now()
     d=object_body(request,[*COMMON,"cellId","value","datasetTypeId"],["rowIds","expectedSchemaRevision","cellId","value"])
@@ -102,21 +117,20 @@ def bulk(request,pk,preview=False):
     return finish(a,op,cmd,fp,t.team,{"count":changed,"unchanged":len(rows)-changed},table=t)
 
 def live_edit(request,row,d,now):
-    # No acquisition endpoint exists in Stage 25. Only a valid server-created
-    # WorkSession and lease(s) can authorize an edit. Stage 26 issues these tokens.
+    # Valid, unexpired, session-bound token is the write fence.
     a=request.actor
     token=str_value(d.get("editToken"),250,"editToken")
     leases=list(active_leases([row],now).select_related("work__session"))
     edit=next((x for x in leases if x.kind==LeaseKind.EDIT),None)
     def match(lease,raw):
-        return lease and isinstance(raw,str) and lease.actor_id==a.pk and lease.work.session.actor_id==a.pk and (
+        return lease and isinstance(raw,str) and len(raw)<=250 and lease.actor_id==a.pk and lease.work.session.actor_id==a.pk and (
           lease.work.session.session_digest==digest("session",request.session.session_key)) and constant_time_compare(lease.token_digest,digest("lease",raw))
     if not match(edit,token):raise Problem("locked","A valid current row editing lease is required.",423)
     reservation=next((x for x in leases if x.kind==LeaseKind.RESERVATION),None)
     if reservation and not match(reservation,d.get("reservationToken")):
         raise Problem("locked","A valid reservation lease is also required.",423)
 
-@endpoint(["PATCH"])
+@endpoint(["PATCH"],team_scoped=True)
 def cell(request,pk,row_id):
     a=request.actor;t=table_for(a,pk);now=timezone.now()
     d=object_body(request,["cellId","value","expectedVersion","expectedSchemaRevision","editToken","reservationToken","operationId","datasetTypeId"],
@@ -136,14 +150,15 @@ def cell(request,pk,row_id):
     prev=CustomerCell.objects.filter(row=row,column=c).values_list("value",flat=True).first() or ""
     changed=prev!=value
     if changed:bump(row);write_cell(a,row,c,value,op,t)
-    return finish(a,op,cmd,fp,t.team,{"rowId":str(row.pk),"version":str(row.version),"changed":changed},table=t)
+    stamp=CustomerCell.objects.filter(row=row,column=c).values_list("last_mutation_id",flat=True).first()
+    return finish(a,op,cmd,fp,t.team,{"rowId":str(row.pk),"version":str(row.version),"changed":changed,"historyId":str(stamp) if changed and stamp else None},table=t)
 
 def batch_allowed(a,b,now):
     if capabilities(a)["view"]:return True
     window=cairo_window(now)
     return in_window(b.uploaded_at,window) and not b.rows.filter(Q(created_at__isnull=True)|Q(created_at__lt=window[0])|Q(created_at__gte=window[1])).exists()
 
-@endpoint(["GET"])
+@endpoint(["GET"],team_scoped=True)
 def batches(request,pk):
     a=request.actor;admin(a);t=table_for(a,pk);now=timezone.now()
     try:
@@ -179,7 +194,7 @@ def batches(request,pk):
                                                   work__session__expires_at__gt=now).values("work_id").distinct().count()})
     return result
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True)
 def archive(request,pk,preview=False):
     a=request.actor;admin(a);t=table_for(a,pk);now=timezone.now()
     if t.kind!=TableKind.DATASET:blocked("Only dataset membership can be archived.")
@@ -252,7 +267,7 @@ def trash_dtos(rows,visible):
             "values":vals,"columns":[{"id":str(c.pk),"label":c.label} for c in cols]})
     return result
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True,read=True)
 def trash_query(request,team_id):
     a=request.actor;team=team_for(a,team_id);now=timezone.now()
     d=object_body(request,["allDates","page","pageSize","snapshotRevision","rowNumber","previousTableId","search"])
@@ -266,7 +281,7 @@ def trash_query(request,team_id):
     count=q.count();rows=list(q.select_related("trash_previous_table").order_by("-trash_at","row_number")[(page-1)*size:page*size])
     return {"rows":trash_dtos(rows,visible_tables(a,team)),"page":page,"pageSize":size,"filteredTotal":count,"snapshotRevision":key,"serverNow":now}
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True)
 def trash_restore(request,team_id,preview=False):
     a=request.actor;admin(a);team=team_for(a,team_id);now=timezone.now()
     d=object_body(request,["rowIds","targetTableId","allDates","operationId","previewToken"],["rowIds"])
@@ -296,7 +311,7 @@ def trash_restore(request,team_id,preview=False):
         bump(row);history(a,row,"trash.restore",op,dest,from_table=prior,to_table=dest,from_table_name=prior.name,to_table_name=dest.name)
     return finish(a,op,cmd,fp,team,{"count":len(rows)})
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True,read=True)
 def trash_export(request,team_id):
     a=request.actor;admin(a);team=team_for(a,team_id);now=timezone.now()
     d=object_body(request,["allDates","rowIds","rowNumber","previousTableId","search","snapshotRevision"])

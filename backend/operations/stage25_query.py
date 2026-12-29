@@ -69,10 +69,16 @@ def annotations(cols,visible):
         fields[alias]=expr
     return fields,aliases
 
-def condition(s,aliases):
+def condition(s,aliases,cols):
     q=Q()
     if s.get("search"):
-        searches=[Q(**{aliases[k]+"__icontains":s["search"]}) for k in s["searchColumns"]]
+        by_id={str(c.pk):c for c in cols}
+        stored_ids=[k for k in s["searchColumns"] if not by_id[k].computed]
+        # One semi-join against only authorized stored fields instead of one
+        # correlated value lookup per column per row. Computed labels retain
+        # the existing permission-safe CASE expressions.
+        searches=[Q(pk__in=CustomerCell.objects.filter(column_id__in=stored_ids,value__icontains=s["search"]).values("row_id"))] if stored_ids else []
+        searches += [Q(**{aliases[k]+"__icontains":s["search"]}) for k in s["searchColumns"] if by_id[k].computed]
         if not searches: q&=Q(pk__isnull=True)
         else:
             any_q=searches[0]
@@ -160,10 +166,10 @@ def query_setup(actor,t,d,now,*,historical=False,export=False,deleted=False,arch
         annotations_cols+= [c for c in other_cols if c.pk not in {x.pk for x in annotations_cols}]
     visible=visible_tables(actor,t.team)
     fields,aliases=annotations(annotations_cols,visible)
-    q=base.annotate(**fields).filter(condition(personal,aliases))
+    q=base.annotate(**fields).filter(condition(personal,aliases,annotations_cols))
     ordering=[]
     if viewdef is not None:
-        predicate=condition(viewdef,aliases)
+        predicate=condition(viewdef,aliases,annotations_cols)
         if viewdef.get("datasetTypeId"):predicate &= Q(origin_table_id=uuid_value(viewdef["datasetTypeId"]),origin_kind=TableKind.DATASET)
         if v.mode=="focus":q=q.filter(predicate)
         elif v.mode=="prioritize":
@@ -189,23 +195,28 @@ def query_page(request,t,d,*,historical=False,archive_scope=None):
     q,cols,modes,eligible,visible,state=query_setup(request.actor,t,d,now,historical=historical,archive_scope=archive_scope)
     total=q.count()
     rows=list(q.select_related("batch")[(page-1)*size:page*size])
+    projected=row_dtos(rows,t,cols,visible,admin_metadata=request.actor.role in ADMINS)
+    if not historical and archive_scope is None:
+        from .stage26_work import work_projection
+        work=work_projection(rows,request,now)
+        for dto,row in zip(projected,rows):dto["work"]=work.get(row.pk,{})
     return {"tableId":str(t.pk),"schemaRevision":str(t.schema_revision),"columns":[col_dto(c,modes[c.pk],t.team) for c in cols],
-      "rows":row_dtos(rows,t,cols,visible,admin_metadata=request.actor.role in ADMINS),"page":page,"pageSize":size,"filteredTotal":total,"eligibleTotal":eligible,
+      "rows":projected,"page":page,"pageSize":size,"filteredTotal":total,"eligibleTotal":eligible,
       "snapshotRevision":key,"teamRevisions":revision(t.team),"teamView":state,"serverNow":now,"historical":historical}
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True,read=True)
 def query(request,pk,historical=False):
     t=table_for(request.actor,pk)
     d=object_body(request,QUERY_FIELDS)
     return query_page(request,t,d,historical=historical)
 
-@endpoint(["POST"])
+@endpoint(["POST"],team_scoped=True,read=True)
 def archive_query(request,pk):
     t=table_for(request.actor,pk)
     d=object_body(request,[*QUERY_FIELDS,"archiveScope","allDates","batchId"])
     return query_page(request,t,d,historical=bool_value(d.get("allDates",False)),archive_scope=d.get("archiveScope","archived"))
 
-@endpoint(["GET"])
+@endpoint(["GET"],team_scoped=True)
 def row_number(request,team_id,number):
     a=request.actor;team=team_for(a,team_id)
     if not 1<=number<=MAX_BIGINT:missing()
@@ -216,7 +227,7 @@ def row_number(request,team_id,number):
     cols,_=columns_for(a,t)
     return row_dtos([r],t,cols,visible_tables(a,team),admin_metadata=a.role in ADMINS)[0]
 
-@endpoint(["GET"])
+@endpoint(["GET"],team_scoped=True)
 def row_history(request,pk,row_id):
     a=request.actor;t=table_for(a,pk);historical=request.GET.get("historical","false")
     if historical not in ("true","false"):bad("Invalid historical flag.")
@@ -245,7 +256,7 @@ def row_history(request,pk,row_id):
             "toTable":(vis[e.to_table_id].name if e.to_table_id in vis else ("Restricted" if e.to_table_id else None)) if destination_visible else None})
     return {"rowId":str(r.pk),"rowNumber":str(r.row_number),"events":events}
 
-@endpoint(["GET","PUT"])
+@endpoint(["GET","PUT"],team_scoped=True)
 def team_view(request,pk):
     a=request.actor;t=table_for(a,pk);v=TeamView.objects.filter(table=t).first()
     if request.method=="GET":return view_state(a,t,v)
@@ -272,7 +283,7 @@ def team_view(request,pk):
           details={"revision":str(v.revision),"active":active})
     return finish(a,op,cmd,fp,t.team,{"revision":str(v.revision),"active":active},table=t,stream=Stream.VIEWS)
 
-@endpoint(["GET"])
+@endpoint(["GET"],team_scoped=True)
 def view_audit(request,pk):
     a=request.actor;admin(a);t=table_for(a,pk)
     return [{"at":e.at,"actorName":e.actor_name,"type":e.type,"revision":e.details.get("revision")} for e in

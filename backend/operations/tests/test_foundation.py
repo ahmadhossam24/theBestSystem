@@ -367,7 +367,7 @@ class DatabaseTests(TransactionTestCase):
 
     def test_health_and_no_business_api(self):
         client=Client()
-        self.assertEqual(client.get("/api/v1/health/").json()["value"]["stage"],25)
+        self.assertEqual(client.get("/api/v1/health/").json()["value"]["stage"],26)
         self.assertEqual(client.get("/api/v1/ready/").status_code,200)
         response=client.post("/api/v1/health/",{})
         self.assertEqual(response.status_code,405)

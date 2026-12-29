@@ -116,6 +116,9 @@ def permissions(request,team_id):
                 ColumnPermission.objects.update_or_create(team=team,table=table,column_id=cid,agent_id=aid,defaults={"mode":mode})
     audit(a,"permissions.update","table",table.pk,branch_id=team.branch_id,team_id=team.pk,
           details={"action":action,"replaced":count},op=op)
+    from django.utils import timezone
+    from .stage26_work import reconcile_team_work
+    reconcile_team_work(team.pk,timezone.now())
     record_invalidation(stream=Stream.ACCESS,team_id=team.pk,operation_id=op)
     save_receipt(a,op,"permissions.update",fp,team.pk)
     return snapshot(team)
