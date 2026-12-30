@@ -1,0 +1,6 @@
+24 objects imported automatically (use -v 2 for details).
+
+PASS pre-import backup restore: zero customers and original high-water
+24 objects imported automatically (use -v 2 for details).
+
+PASS post-import backup restore: 22 rows, 4 batches, 44 cells, 23 history

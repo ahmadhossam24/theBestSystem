@@ -222,10 +222,17 @@ def row_number(request,team_id,number):
     if not 1<=number<=MAX_BIGINT:missing()
     t=table_for(a,uuid_value(request.GET.get("tableId")))
     if t.team_id!=team.pk:missing()
-    r=active_membership_queryset(t,timezone.now()).filter(row_number=number).first()
+    now=timezone.now()
+    r=active_membership_queryset(t,now).filter(row_number=number).first()
     if not r:missing()
     cols,_=columns_for(a,t)
-    return row_dtos([r],t,cols,visible_tables(a,team),admin_metadata=a.role in ADMINS)[0]
+    result=row_dtos([r],t,cols,visible_tables(a,team),admin_metadata=a.role in ADMINS)[0]
+    if "pageSize" in request.GET:
+        try: size=int(request.GET["pageSize"])
+        except ValueError: bad("Invalid page size.")
+        if size not in (10,50,100,200): bad("Invalid page size.")
+        result["page"]=active_membership_queryset(t,now).filter(row_number__lt=number).count()//size+1
+    return result
 
 @endpoint(["GET"],team_scoped=True)
 def row_history(request,pk,row_id):

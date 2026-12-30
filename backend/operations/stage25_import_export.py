@@ -198,3 +198,35 @@ def exports(request,pk):
     header=["Row number","Membership date",*[c.label+(" (deleted)" if c.state==ColumnState.DELETED else "") for c in cols]]
     records=[[r["rowNumber"],r["membershipAt"],*[r["values"].get(str(c.pk),"") for c in cols]] for r in dtos]
     return xlsx_result(header,records,"customers.xlsx")
+
+@endpoint(["POST"],team_scoped=True,read=True)
+def workbook_headers(request,pk):
+    """Admin-only stateless inspection, same bounded format as mapped imports."""
+    a=request.actor;admin(a);table_for(a,pk)
+    d=object_body(request,["workbookBase64","sheet"],["workbookBase64"])
+    raw=d["workbookBase64"]
+    if not isinstance(raw,str) or len(raw)>MAX_WORKBOOK*4//3+8:bad("Workbook exceeds upload limit.")
+    try:
+        data=base64.b64decode(raw,validate=True)
+        if len(data)>MAX_WORKBOOK:bad("Workbook exceeds upload limit.")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if len(z.infolist())>200 or sum(x.file_size for x in z.infolist())>30_000_000 or any("vbaProject" in x.filename for x in z.infolist()):
+                bad("Workbook exceeds safe parsing limits or contains macros.")
+        wb=load_workbook(io.BytesIO(data),read_only=True,data_only=False,keep_links=False)
+        try:
+            names=wb.sheetnames
+            if len(names)>100:bad("Workbook exceeds worksheet limit.")
+            sheet=d.get("sheet",names[0])
+            if not isinstance(sheet,str) or sheet not in names:bad("Invalid worksheet.")
+            ws=wb[sheet]
+            if (ws.max_column or 0)>200 or (ws.max_row or 0)>MAX_ROWS+1:bad("Workbook exceeds row/column limits.")
+            ws.reset_dimensions()
+            first=next(ws.iter_rows(min_row=1,max_row=1),None)
+            if not first or len(first)>200:bad("Workbook has no suitable headers.")
+            headers=[str(c.value).strip() if c.value is not None and c.data_type not in ("f","e") else "" for c in first]
+            unique=[h for h in headers if h and len(h)<=200 and headers.count(h)==1]
+            if not unique:bad("No unique nonempty headers. Repair the workbook first.")
+            return {"sheets":names,"sheet":sheet,"headers":unique,"ignoredHeaderCount":len(headers)-len(unique)}
+        finally:wb.close()
+    except Problem:raise
+    except Exception:bad("Invalid or unsupported .xlsx workbook.")

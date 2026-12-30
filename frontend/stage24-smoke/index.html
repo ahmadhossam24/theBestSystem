@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations · Stage 24 API test</title>
+<style>
+:root{font:15px system-ui,sans-serif;color:#172936;background:#f1f5f6;line-height:1.5}*{box-sizing:border-box}body{margin:0}header{background:#173b45;color:white;padding:25px max(24px,calc((100% - 1000px)/2));}h1{font-size:25px;margin:0}p{margin:8px 0}main{max-width:1000px;margin:24px auto;padding:0 18px;display:grid;grid-template-columns:1fr 1.2fr;gap:16px}section{background:white;border:1px solid #d5e0e2;border-radius:10px;padding:20px;min-width:0}h2{font-size:17px;margin:0 0 14px}label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}input,select,textarea{width:100%;padding:10px;border:1px solid #b8c9cd;border-radius:6px;font:inherit;color:inherit}textarea{font:13px ui-monospace,monospace;min-height:150px}button{background:#285d6a;color:white;border:1px solid #285d6a;padding:9px 13px;border-radius:6px;font:inherit;cursor:pointer}button.secondary{background:white;color:#285d6a}button:disabled{opacity:.45;cursor:wait}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{background:#eaf2f2;border-radius:6px;padding:12px;overflow-wrap:anywhere}.out{grid-column:1/-1}pre{margin:0;background:#102632;color:#d7eee9;padding:16px;min-height:160px;overflow:auto;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px ui-monospace,monospace}.muted{color:#52656d;font-size:13px}@media(max-width:730px){main{grid-template-columns:1fr}.out{grid-column:auto}}
+</style></head>
+<body><header><h1>Operations · Stage 24</h1><p>Isolated Django authentication and organization API test client · <a href="/stage25/" style="color:white">Stage 25 data workspace</a> · <a href="/stage26/" style="color:white">Stage 26 collaboration</a></p></header>
+<main><section><h2>Session</h2><div id="session" class="status" role="status">Checking backend session…</div>
+<form id="login"><label for="username">Username</label><input id="username" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<div class="row"><button type="submit">Sign in</button><button type="button" class="secondary" id="logout">Sign out</button><button type="button" class="secondary" id="refresh">Check session</button></div></form>
+<p class="muted">Real Django accounts only. Create the first director using the backend management command. This client does not read your simulation’s browser storage.</p>
+<h2 style="margin-top:22px">Quick requests</h2><div class="row"><button class="secondary" data-path="branches/">Branches</button><button class="secondary" data-path="teams/">Teams</button><button class="secondary" data-path="users/">Users</button><button class="secondary" data-path="audit/">Audit</button><button class="secondary" data-path="ready/">Readiness</button></div></section>
+<section><h2>API command</h2><form id="command">
+<label for="method">Method</label><select id="method"><option>GET</option><option>POST</option><option>PATCH</option><option>PUT</option></select>
+<label for="path">Route (relative to /api/v1/)</label><input id="path" value="teams/" required spellcheck="false">
+<label for="body">JSON body (writes only)</label><textarea id="body" spellcheck="false" placeholder='{"name":"Test Branch"}'>{}</textarea>
+<div class="row"><button type="submit">Send request</button></div></form>
+<p class="muted">Get IDs with a list request. For write examples, see the Stage 24 acceptance guide. The body is cleared after each write so passwords are not retained in this form.</p></section>
+<section class="out"><h2>Response</h2><pre id="result" aria-live="polite">Waiting…</pre></section></main>
+<script type="module">
+import {createDjangoOrgClient} from "/django-org-client.mjs";
+const api=createDjangoOrgClient(),$=id=>document.getElementById(id);
+const show=data=>$("result").textContent=JSON.stringify(data,null,2);
+let busy=false;
+async function run(fn){if(busy)return;busy=true;document.querySelectorAll("button").forEach(b=>b.disabled=true);try{await fn()}catch{show({ok:false,message:"Unexpected client error."})}finally{busy=false;document.querySelectorAll("button").forEach(b=>b.disabled=false)}}
+async function refresh(){const r=await api.currentUser();$("session").textContent=r.ok?`${r.value.displayName} · ${r.value.role} · ${r.value.username}`:"Not signed in · "+r.message;return r}
+$("login").addEventListener("submit",e=>{e.preventDefault();run(async()=>{const p=$("password").value;$("password").value="";show(await api.authenticate($("username").value,p));await refresh()})});
+$("logout").onclick=()=>run(async()=>{show(await api.logout());await refresh()});
+$("refresh").onclick=()=>run(async()=>show(await refresh()));
+document.querySelectorAll("[data-path]").forEach(b=>b.onclick=()=>run(async()=>{$("path").value=b.dataset.path;$("method").value="GET";show(await api.request("GET",b.dataset.path))}));
+$("command").addEventListener("submit",e=>{e.preventDefault();run(async()=>{let data;const method=$("method").value;if(method!=="GET"){try{data=JSON.parse($("body").value)}catch{show({ok:false,message:"Invalid JSON"});return}finally{$("body").value="{}"}}show(await api.request(method,$("path").value,data));await refresh()})});
+run(async()=>show(await refresh()));
+</script></body></html>

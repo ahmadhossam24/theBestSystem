@@ -1,0 +1,140 @@
+{
+  "manifestHash": "a70ca6e31a05e5d76d7f9ced6dea9fe3503b2f00d19675b79398916181622aba",
+  "sourceChecksum": "4b274a4e98ad413ec4d42380299df400bcad3b79c15700873227e9091614c6c5",
+  "targetChecksum": "4b274a4e98ad413ec4d42380299df400bcad3b79c15700873227e9091614c6c5",
+  "rowCount": 22,
+  "batchCount": 4,
+  "cellCount": 44,
+  "historyCount": 23,
+  "assignedNewNumbers": 20,
+  "warnings": {
+    "unknownBatchDates": 1,
+    "unknownUploadDates": 1,
+    "unknownGeneralEntryDates": 1
+  },
+  "duplicatePhoneValues": 1,
+  "existingPhoneMatches": 0,
+  "generalCount": 4,
+  "trashCount": 1,
+  "datasetCount": 22,
+  "individualArchiveCount": 1,
+  "archivedBatchCount": 1,
+  "activeByTable": {
+    "f135cdbd-79b4-4b28-88a2-d3e5a13f8de3": 3,
+    "5133b713-f00b-446f-b0e8-e74040df2caf": 18
+  },
+  "mapping": [
+    {
+      "sourceKey": "r1",
+      "rowId": "1bdd68cf-7c6d-555f-8d19-377239d08815",
+      "rowNumber": "344"
+    },
+    {
+      "sourceKey": "r2",
+      "rowId": "d75df69e-e8d3-5097-bed0-a4757487c4c8",
+      "rowNumber": "345"
+    },
+    {
+      "sourceKey": "r3",
+      "rowId": "6bb4b6ef-7aa7-554e-b1e9-57800f465a61",
+      "rowNumber": "346"
+    },
+    {
+      "sourceKey": "r4",
+      "rowId": "22d87ac3-587b-5b05-b2d7-fcaad86397ea",
+      "rowNumber": "347"
+    },
+    {
+      "sourceKey": "r5",
+      "rowId": "28388d4e-3526-5da9-81e8-453a1c0f16f7",
+      "rowNumber": "348"
+    },
+    {
+      "sourceKey": "extra-1",
+      "rowId": "2495d7f3-06ea-5c79-a4c1-e94f690719a6",
+      "rowNumber": "349"
+    },
+    {
+      "sourceKey": "extra-2",
+      "rowId": "19f943b4-8ce0-5f60-8deb-4ed183bf1ba4",
+      "rowNumber": "350"
+    },
+    {
+      "sourceKey": "extra-3",
+      "rowId": "ab83caa2-064e-57cc-8512-e64dc5221b5a",
+      "rowNumber": "351"
+    },
+    {
+      "sourceKey": "extra-4",
+      "rowId": "28b77800-7878-562f-aaf0-d23e65a75129",
+      "rowNumber": "352"
+    },
+    {
+      "sourceKey": "extra-5",
+      "rowId": "dccd2c4e-7b69-50f9-b417-7a19572d6479",
+      "rowNumber": "353"
+    },
+    {
+      "sourceKey": "extra-6",
+      "rowId": "f016d33b-ba75-5d59-a4d5-d7c0950bce36",
+      "rowNumber": "354"
+    },
+    {
+      "sourceKey": "extra-7",
+      "rowId": "e02dc0f2-6bc5-5299-81f9-3ab7bf128a6d",
+      "rowNumber": "355"
+    },
+    {
+      "sourceKey": "extra-8",
+      "rowId": "d9e63675-fb03-554c-be8b-08621e5ad391",
+      "rowNumber": "356"
+    },
+    {
+      "sourceKey": "extra-9",
+      "rowId": "08b2523d-e70d-5068-9c5d-25c96cd3ad50",
+      "rowNumber": "357"
+    },
+    {
+      "sourceKey": "extra-10",
+      "rowId": "096b03ee-0420-56ea-9b70-0f0cf76a0dfe",
+      "rowNumber": "358"
+    },
+    {
+      "sourceKey": "extra-11",
+      "rowId": "17ceaebf-3722-508a-a583-fca6b65cd74c",
+      "rowNumber": "359"
+    },
+    {
+      "sourceKey": "extra-12",
+      "rowId": "69782828-a2ee-560c-be99-556537255446",
+      "rowNumber": "360"
+    },
+    {
+      "sourceKey": "extra-13",
+      "rowId": "dd9f1233-4c93-5486-ae8e-16cabae39d20",
+      "rowNumber": "361"
+    },
+    {
+      "sourceKey": "extra-14",
+      "rowId": "e31eb6b7-c301-5221-9641-f1cc0691ddaf",
+      "rowNumber": "362"
+    },
+    {
+      "sourceKey": "older",
+      "rowId": "a2e2d490-43f0-5d5b-9bac-b8f56c06db54",
+      "rowNumber": "363"
+    },
+    {
+      "sourceKey": "unknown",
+      "rowId": "225b80e6-3ecd-5bd5-8af6-71bcfcd86941",
+      "rowNumber": "364"
+    },
+    {
+      "sourceKey": "archived",
+      "rowId": "b776d5fa-310d-5e22-9332-514fbb267542",
+      "rowNumber": "365"
+    }
+  ],
+  "replayed": false,
+  "applied": true
+}

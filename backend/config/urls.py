@@ -42,6 +42,7 @@ urlpatterns += [
     path("api/v1/teams/<uuid:team_id>/rows/by-number/<int:number>/",query.row_number),
     path("api/v1/tables/<uuid:pk>/rows/<uuid:row_id>/history/",query.row_history),
     path("api/v1/tables/<uuid:pk>/rows/<uuid:row_id>/cell/",life.cell),
+    path("api/v1/tables/<uuid:pk>/imports/headers/",io.workbook_headers),
     path("api/v1/tables/<uuid:pk>/imports/preview/",io.imports,{"preview":True}),
     path("api/v1/tables/<uuid:pk>/imports/",io.imports),
     path("api/v1/tables/<uuid:pk>/exports/",io.exports),

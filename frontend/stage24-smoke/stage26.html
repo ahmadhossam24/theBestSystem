@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operations · Live workspace</title>
+<style>
+:root{font:14px system-ui,sans-serif;color:#1f2937;background:#f3f5f7}*{box-sizing:border-box}body{margin:0}header{background:#14383e;color:#fff;padding:16px 22px;display:flex;justify-content:space-between;gap:20px;align-items:center}h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 8px}a{color:inherit}main{padding:16px;max-width:1800px;margin:auto}.panel{padding:12px;background:white;border:1px solid #dbe1e5;border-radius:8px;margin-bottom:10px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}.field{min-width:100px}label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}button,input,select,textarea{font:inherit;padding:8px;border:1px solid #b8c6cc;border-radius:5px;background:white;color:inherit}button{cursor:pointer;font-weight:600}button.primary{background:#21666b;color:white;border-color:#21666b}button:disabled{opacity:.5;cursor:not-allowed}button.small{font-size:12px;padding:5px 7px}textarea{width:100%;min-height:70px}.muted{color:#60717a;font-size:12px}.connection{display:inline-flex;align-items:center;gap:7px;border:1px solid #93b6af;padding:6px 9px;border-radius:5px;background:#244e53;color:white}.dot{width:9px;height:9px;border-radius:50%;background:#f5ba56}.live .dot{background:#83ebb0}.disconnected .dot{background:#ff9c9c}.grid{max-height:64vh;overflow:auto;border:1px solid #dbe1e5;border-radius:6px}table{min-width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid #e1e7e9;border-right:1px solid #e1e7e9;text-align:left;max-width:230px;overflow:hidden;text-overflow:ellipsis;background:#fff}th{position:sticky;top:0;z-index:3;background:#e8eff1}td:first-child,th:first-child{position:sticky;left:0;z-index:2;background:#edf3f4}th:first-child{z-index:4}td:last-child,th:last-child{position:sticky;right:0;z-index:2;background:#f5f8f9;max-width:none;box-shadow:-2px 0 5px #0001}th:last-child{z-index:4}tr.mine td{background:#d6eee7}tr.selected td{outline:1px solid #048585;outline-offset:-1px}tr.blocked td{color:#647078}td.editable{cursor:cell}td.editable:hover{outline:2px solid #419196;outline-offset:-2px}.message{padding:10px 12px;background:#e6f2ef;border-radius:6px;margin-bottom:10px;min-height:38px}.error{background:#fce8e7;color:#962e27}.warning{background:#fff1d9;color:#8b5715}.hidden{display:none!important}.pill{display:inline-block;border-radius:4px;padding:3px 6px;background:#e1ebe9;color:#275d53;font-size:12px;font-weight:600}.bar{border-left:4px solid #27888c}.draft{border-left:4px solid #e4a13f}.notice{font-size:12px;color:#78571c}#scopeLabel{font-size:13px;font-weight:700;padding:5px 8px;border-radius:5px;background:#e2e7ed}#scopeLabel.team{background:#d8ebe5;color:#165e4f}#workList{display:flex;gap:10px;flex-wrap:wrap}#viewInfo{max-width:600px;overflow-wrap:anywhere}.right{text-align:right}@media(max-width:850px){header{flex-wrap:wrap}.grid{max-height:56vh}main{padding:8px}.field{min-width:80px}}
+</style></head>
+<body><header><div><h1>Live collaboration workspace</h1><span style="font-size:12px;color:#c1d9d9">Stage 26 · Real Django test client</span></div><div class="row"><span id="identity"></span><span id="connection" class="connection"><i class="dot"></i><span id="connectionText">Connecting</span></span><a href="/">Account</a><a href="/stage25/">Data setup</a></div></header>
+<main>
+<div class="panel row"><div class="field"><label for="team">Team</label><select id="team"></select></div><div class="field"><label for="table">Table</label><select id="table"></select></div><div class="field"><label for="view">Working view</label><select id="view"><option value="team">Team View</option><option value="personal">Personal View</option></select></div><div class="grow"><label for="search">Search</label><input id="search" placeholder="Find a customer" style="width:100%"></div><div><label for="size">Rows per page</label><select id="size"><option>10</option><option selected>50</option><option>100</option><option>200</option></select></div><button id="apply">Apply / refresh</button></div>
+<div class="panel row"><span id="scopeLabel">Team View</span><span id="viewInfo" class="muted"></span><span class="grow"></span><span id="pending" class="notice hidden">New ordering available. Apply when ready.</span><button id="applyPending" class="small hidden">Apply new order</button></div>
+<div class="panel bar"><div class="row"><h2 style="margin:0">Your active work</h2><span class="muted">Reservations are not Agent assignments.</span><span class="grow"></span><button id="finish" class="primary small">Finish Working</button><button id="nextWork" class="small">Finish &amp; Next</button></div><div id="workList" style="margin-top:8px"></div></div>
+<div id="message" role="status" class="message">Sign in on the Account page first.</div>
+<div class="panel draft hidden" id="draft"><div class="row"><h2 id="draftTitle" class="grow">Edit cell</h2><span id="draftStatus" class="muted"></span></div><div id="draftField"></div><div class="row" style="margin-top:8px"><button id="save" class="primary">Save</button><button id="discard">Discard / release edit</button><button id="retryLock">Recover edit</button><span class="muted">Offline drafts stay in this tab only. No automatic write replay.</span></div></div>
+<div class="panel"><div class="row" style="margin-bottom:8px"><h2 class="grow" id="heading" style="margin:0">Customers</h2><span id="count" class="muted"></span><button id="undo" class="small">Undo my last edit</button><select id="target" aria-label="Transfer destination"></select><button id="transfer" class="small">Transfer selected</button><button id="trash" class="small">Move selected to Trash</button></div><div class="grid" id="scroll"><table id="grid"><thead></thead><tbody></tbody></table></div><div class="row" style="margin-top:8px"><button id="prev" class="small">Previous</button><span id="page">Page 1</span><button id="next" class="small">Next</button><span class="grow"></span><span class="muted">Double-click or select an editable cell to open the row editor.</span></div></div>
+</main><script type="module">
+import {createDjangoCollabClient,subscribeTeam,anchoredRows,copyAndWork,finishAndNext} from "/djangoCollabClient.mjs";
+const api=createDjangoCollabClient(),$=id=>document.getElementById(id);
+let actor,tables=[],data=null,selected=null,page=1,subscription=null,scopeEpoch=0,busy=false,queued=false,online=false,liveStatus="connecting",publishedPending=false,draft=null,lastEdit=null,leases=[],tokens=new Map(),refreshing=false;
+const key=(row,kind)=>`${row}:${kind}`,getToken=(r,k)=>tokens.get(key(r,k)),tId=()=>$("table").value,teamId=()=>$("team").value;
+const q=()=>({page,pageSize:Number($("size").value),view:$("view").value,search:$("search").value});
+const activeReservation=()=>leases.find(x=>x.kind==="reservation");
+const currentRow=()=>data?.rows.find(r=>r.id===selected);
+const message=(text,error=false)=>{$("message").textContent=text;$("message").className="message"+(error?" error":"")};
+const fail=r=>{if(!r.ok){const e=new Error(r.message||r.code);e.code=r.code;e.status=r.status;throw e}return r.value};
+const setStatus=s=>{liveStatus=s;online=s==="live"||s==="polling";$("connection").className="connection "+s;$("connectionText").textContent=({live:"Live",polling:"HTTP fallback",disconnected:"Disconnected",connecting:"Connecting"})[s]||s;buttons()};
+function revoke(){scopeEpoch++;subscription?.stop();tokens.clear();leases=[];draft=null;lastEdit=null;data=null;selected=null;online=false;setStatus("disconnected");render();renderDraft();renderWork();message("Session or scope revoked. Sign in again.",true)}
+function options(el,items,old){el.replaceChildren(...items.map(x=>new Option(x.name,x.id)));if(items.some(x=>x.id===old))el.value=old}
+function buttons(){
+ const r=currentRow(),own=activeReservation(),token=own&&getToken(own.rowId,"reservation"),connected=online&&!busy;
+ $("finish").disabled=!connected||!token||!!draft;$("nextWork").disabled=$("finish").disabled||!data||!data.rows.some(r=>r.id===own?.rowId);
+ $("applyPending").classList.toggle("hidden",!publishedPending);$("pending").classList.toggle("hidden",!publishedPending);$("applyPending").disabled=!!draft||busy;
+ $("save").disabled=!connected||!draft||!getToken(draft.rowId,"edit")||!!draft.conflict;
+ $("discard").disabled=busy||!draft;$("retryLock").disabled=!connected||!draft;
+ $("undo").disabled=!connected||!!draft||!lastEdit||lastEdit.tableId!==tId();
+ $("transfer").disabled=!connected||!!draft||!r||!$("target").value;
+ $("trash").disabled=!connected||!!draft||!r||tables.find(t=>t.id===tId())?.kind!=="general";
+ $("prev").disabled=busy||!data||page<=1||!!draft;$("next").disabled=busy||!data||page*Number($("size").value)>=data.filteredTotal||!!draft;
+ for(const id of ["team","table","view","size","apply","search"])$(id).disabled=busy||!!draft;
+}
+async function run(fn){
+ if(busy)return;busy=true;buttons();
+ try{await fn()}catch(e){if([401,403].includes(e.status)&&e.code==="unauthenticated")revoke();else message(e.message||"Request failed",true);if(e.code==="disconnected"||e.code==="unavailable")setStatus("disconnected")}
+ finally{busy=false;renderWork();render();buttons();if(queued){queued=false;void refresh(false)}}
+}
+function schedule(){if(busy||refreshing){queued=true;return}void refresh(false)}
+async function loadWork(){
+ const r=await api.mine();if(!r.ok){if(r.status===401)revoke();else if(r.status===0)setStatus("disconnected");return}
+ leases=r.value.leases;
+ // Keep only tokens matching the current generation and session. Recovery
+ // in another tab fences the previous tab instantly on its next write.
+ for(const [k,v] of tokens){const l=leases.find(x=>key(x.rowId,x.kind)===k);if(!l||!l.sameSession||l.generation!==v.generation)tokens.delete(k);else if(!l.tables.some(t=>t.id===v.tableId))v.tableId=l.tables[0].id}
+ renderWork();
+}
+function renderWork(){
+ const list=$("workList");list.replaceChildren();
+ if(!leases.length){const p=document.createElement("span");p.className="muted";p.textContent="No active reservation or edit lock.";list.append(p)}
+ for(const l of leases){
+  const line=document.createElement("div");line.className="row";const text=document.createElement("span");text.className="pill";text.textContent=`#${l.rowNumber} · ${l.kind==="edit"?"Editing":"Reserved"} · ${l.tables.map(t=>t.name).join(" / ")}`;line.append(text);
+  if(!l.sameSession){const note=document.createElement("span");note.className="muted";note.textContent="Another login owns this work; finish there or wait for expiry.";line.append(note)}
+  else if(!getToken(l.rowId,l.kind)){
+   const b=document.createElement("button");b.className="small";b.textContent="Recover";b.disabled=!online||busy;b.onclick=()=>run(async()=>{if(!confirm("Recover this work in this tab? The previous tab's token will stop working."))return;
+      const res=getToken(l.rowId,"reservation"),result=fail(await api.recover(l.tables[0].id,l.rowId,{kind:l.kind,...(l.kind==="edit"&&res?{reservationToken:res.token}:{})}));
+      tokens.set(key(l.rowId,l.kind),{...result,tableId:l.tables[0].id});await loadWork();await refresh(true);message("Work recovered. Previous token fenced.")});line.append(b);
+  }else{
+   const b=document.createElement("button");b.className="small";b.textContent="Release";b.disabled=!online||busy||!!draft;b.onclick=()=>run(async()=>{const token=getToken(l.rowId,l.kind);fail(await api.release({rowId:l.rowId,kind:l.kind,token:token.token}));tokens.delete(key(l.rowId,l.kind));await loadWork();await refresh(true);message("Work released.")});line.append(b);
+  }
+  list.append(line);
+ }
+ buttons();
+}
+function render(){
+ const grid=$("grid");grid.tHead.replaceChildren();grid.tBodies[0].replaceChildren();
+ $("scopeLabel").textContent=$("view").value==="team"?"Team View":"Personal View";$("scopeLabel").classList.toggle("team",$("view").value==="team");
+ if(!data){$("heading").textContent="Customers";$("count").textContent="";$("viewInfo").textContent="";buttons();return}
+ $("heading").textContent=tables.find(t=>t.id===tId())?.name||"Customers";$("count").textContent=`${data.filteredTotal} matches · ${data.eligibleTotal} eligible`;$("page").textContent="Page "+page;
+ const v=data.teamView;$("viewInfo").textContent=v?.active&&v.available?`${v.name||"Published view"} · ${v.mode} · ${v.instructions||""}`:v?.active?"Published view unavailable; use Personal View.":"No active publication.";
+ const hr=grid.tHead.insertRow();for(const text of ["#","Work status",...data.columns.map(c=>c.label),"Actions"]){const th=document.createElement("th");th.textContent=text;hr.append(th)}
+ for(const row of data.rows){
+  const tr=grid.tBodies[0].insertRow();tr.dataset.id=row.id;const work=row.work||{},res=work.reservation,edit=work.edit,other=(res&&!res.sameSession)||(edit&&!edit.sameSession);
+  if(res?.mine)tr.classList.add("mine");if(other)tr.classList.add("blocked");if(row.id===selected)tr.classList.add("selected");
+  tr.onclick=()=>{selected=row.id;for(const el of grid.tBodies[0].rows)el.classList.toggle("selected",el.dataset.id===selected);buttons()};
+  tr.insertCell().textContent=row.rowNumber;
+  const state=tr.insertCell();state.textContent=[res?`Reserved: ${res.ownerName}`:"",edit?`Editing: ${edit.ownerName}`:""].filter(Boolean).join(" · ")||"Available";
+  for(const c of data.columns){const td=tr.insertCell();td.textContent=row.values[c.id]??"";td.title=td.textContent;if(c.mode==="edit"&&!c.readOnly&&!other){td.classList.add("editable");td.tabIndex=0;td.ondblclick=e=>{e.stopPropagation();void run(()=>openEdit(row,c))};td.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();void run(()=>openEdit(row,c))}}}}
+  const actions=tr.insertCell(),box=document.createElement("div");box.className="row";
+  for(const [label,copy] of [["Start Working",false],["Copy & Work",true]]){
+    const b=document.createElement("button");b.className=copy?"small primary":"small";b.textContent=label;b.disabled=!!other||!!res||!!activeReservation()||busy||!online||!!draft;
+    b.onclick=e=>{e.stopPropagation();selected=row.id;void run(async()=>{
+      const phoneCol=data.columns.find(c=>c.key==="contactPhone"&&row.values[c.id])||data.columns.find(c=>c.key==="landline");
+      if(copy&&(!phoneCol||!row.values[phoneCol.id]))throw new Error("No visible phone number to copy.");
+      const result=copy?await copyAndWork(api,tId(),row.id,row.values[phoneCol.id],row.version):await api.acquire(tId(),row.id,{kind:"reservation",expectedVersion:row.version});
+      const l=fail(result);tokens.set(key(row.id,"reservation"),{...l,tableId:tId()});await loadWork();await refresh(true);
+      message(copy?(result.copied?"Reserved and number copied.":"Reserved. Clipboard failed; copy the visible number manually."):"Reserved. Agent assignment unchanged.");
+    })};box.append(b);
+  }
+  actions.append(box);
+ }
+ buttons();
+}
+async function refresh(force=false){
+ if(refreshing){queued=true;return}if(!tId()){data=null;render();return}
+ refreshing=true;const epoch=scopeEpoch,t=tId(),before=data;
+ try{
+  const r=await api.query(t,q());if(epoch!==scopeEpoch)return;
+  if(!r.ok){
+    if([401,403,404].includes(r.status)){data=null;draft=null;tokens.clear();render();renderDraft();if(r.status===401)revoke();else{message("Table access changed. Choose an authorized table.",true);await loadCatalog()}return}
+    if(r.code==="blocked"&&$("view").value==="team"){$("view").value="personal";data=null;publishedPending=false;const personal=await api.query(t,q());if(epoch!==scopeEpoch)return;data=fail(personal);message("Published view unavailable. Personal View shown.",true)}
+    else {if(r.status===0||r.code==="unavailable")setStatus("disconnected");message(r.message||"Query failed",true);return}
+  }else{
+    const fresh=r.value,oldIds=before?.rows.map(x=>x.id)||[],newIds=fresh.rows.map(x=>x.id);
+    if(!force&&before&&(draft||activeReservation())&&oldIds.join(",")!==newIds.join(",")){
+      const snap=oldIds.length?await api.visibleSnapshot(t,{rowIds:oldIds}):{ok:true,value:{rows:[],columns:fresh.columns,schemaRevision:fresh.schemaRevision}};
+      if(epoch!==scopeEpoch)return;
+      if(!snap.ok){data=null;draft=null;render();renderDraft();message("Could not safely retain prior order; refresh.",true);return}
+      data={...fresh,rows:anchoredRows(oldIds,snap.value.rows),columns:snap.value.columns,schemaRevision:snap.value.schemaRevision};publishedPending=true;
+    }else{data=fresh;publishedPending=false}
+  }
+  if(draft){
+    const r=data.rows.find(x=>x.id===draft.rowId),c=data.columns.find(x=>x.id===draft.cellId);
+    if(!r||!c||c.mode!=="edit"){draft=null;message("Edit access or row eligibility changed; draft removed from this workspace.",true)}
+    else if(r.version!==draft.version||data.schemaRevision!==draft.schema){draft.conflict=true;message("Server row/schema changed. Draft preserved; review before retrying.",true)}
+  }
+  if(selected&&!data.rows.some(x=>x.id===selected))selected=null;
+  renderDraft();await loadWork();render();if($("message").textContent==="Loading team…")message("Ready. Select a customer.");
+ }catch(e){message(e.message||"Refresh failed",true)}finally{refreshing=false;buttons();if(queued&&!busy){queued=false;void refresh(false)}}
+}
+async function loadCatalog(){const old=tId();tables=teamId()?fail(await api.listTables(teamId())):[];options($("table"),tables,old);options($("target"),tables.filter(t=>t.kind==="general"),$("target").value)}
+async function changeTeam(){
+ scopeEpoch++;subscription?.stop();data=null;selected=null;page=1;publishedPending=false;render();message("Loading team…");await loadCatalog();
+ if(!teamId())return;subscription=subscribeTeam(api,teamId(),{onChange:schedule,onStatus:s=>{setStatus(s);renderWork();render()},onRevoked:revoke});await refresh(true)
+}
+async function explicitRefresh(){scopeEpoch++;page=1;selected=null;publishedPending=false;data=null;render();await refresh(true)}
+function renderDraft(){
+ $("draft").classList.toggle("hidden",!draft);if(!draft){buttons();return}
+ $("draftTitle").textContent=`Row #${draft.rowNumber} · ${draft.label}`;$("draftStatus").textContent=draft.conflict?"Conflict — review/recover before saving":getToken(draft.rowId,"edit")?"Editing lock held":"Lock not held — recover or discard";
+ const field=$("draftField");if(field.dataset.key!==draft.id){field.dataset.key=draft.id;field.replaceChildren();const input=draft.type==="choices"?document.createElement("select"):document.createElement("textarea");if(draft.type==="choices"){for(const v of [...new Set(["",...draft.options,draft.value])])input.append(new Option(v||"(Empty)",v))}input.value=draft.value;input.oninput=()=>{draft.value=input.value;draft.op=null};field.append(input);input.focus()}
+ buttons();
+}
+async function openEdit(row,c){
+ if(draft)throw new Error("Save or discard your current edit first.");if(!online)throw new Error("Reconnect first.");
+ const res=getToken(row.id,"reservation"),r=fail(await api.acquire(tId(),row.id,{kind:"edit",expectedVersion:row.version,...(res?{reservationToken:res.token}:{})}));
+ tokens.set(key(row.id,"edit"),{...r,tableId:tId()});
+ draft={id:crypto.randomUUID(),rowId:row.id,rowNumber:row.rowNumber,cellId:c.id,label:c.label,type:c.type,options:c.options||[],value:row.values[c.id]??"",version:row.version,schema:data.schemaRevision,tableId:tId(),op:null,conflict:false};
+ selected=row.id;renderDraft();await loadWork();render();message("Row editing lock acquired.")
+}
+async function endEdit(){const d=draft;if(!d)return;const token=getToken(d.rowId,"edit");
+ if(token){const r=await api.release({rowId:d.rowId,kind:"edit",token:token.token});if(!r.ok)throw new Error(r.message||"Could not release edit. Reconnect first.");tokens.delete(key(d.rowId,"edit"))}
+ draft=null;$("draftField").dataset.key="";renderDraft();await loadWork();
+}
+$("save").onclick=()=>run(async()=>{if(!draft||draft.conflict||!online)return;const d=draft,tok=getToken(d.rowId,"edit"),res=getToken(d.rowId,"reservation");if(!tok)throw new Error("Recover editing lock first.");
+ const op=d.op||(d.op=crypto.randomUUID()),r=await api.patchCell(d.tableId,d.rowId,{cellId:d.cellId,value:d.value,expectedVersion:d.version,expectedSchemaRevision:d.schema,editToken:tok.token,...(res?{reservationToken:res.token}:{}),operationId:op});
+ if(!r.ok){if([409,423].includes(r.status)){d.conflict=true;renderDraft()}if(!r.status||r.code==="unavailable")setStatus("disconnected");throw new Error(r.message||"Save failed; draft preserved.")}
+ if(r.value.historyId)lastEdit={tableId:d.tableId,rowId:d.rowId,historyId:r.value.historyId,cellId:d.cellId};
+ await endEdit();await refresh(true);message("Saved to PostgreSQL.")
+});
+$("discard").onclick=()=>run(async()=>{if(!draft)return;if(!confirm("Discard unsaved draft and release editing lock?"))return;await endEdit();await refresh(true);message("Draft discarded.")});
+$("retryLock").onclick=()=>run(async()=>{if(!draft||!online)return;const d=draft;const snap=fail(await api.visibleSnapshot(d.tableId,{rowIds:[d.rowId]}));const row=snap.rows[0],col=snap.columns.find(c=>c.id===d.cellId);if(!row||!col||col.mode!=="edit"){draft=null;renderDraft();throw new Error("Edit access changed.")}
+ if((row.version!==d.version||snap.schemaRevision!==d.schema)&&!confirm("The row changed. Review current server value: "+(row.values[d.cellId]??"")+"\nKeep your draft against this NEW version?"))return;
+ const res=getToken(d.rowId,"reservation"),old=getToken(d.rowId,"edit"),body={kind:"edit",expectedVersion:row.version,...(res?{reservationToken:res.token}:{})};
+ let r;if(row.work?.edit?.sameSession)r=await api.recover(d.tableId,d.rowId,body);else r=await api.acquire(d.tableId,d.rowId,body);
+ const l=fail(r);tokens.set(key(d.rowId,"edit"),{...l,tableId:d.tableId});d.version=row.version;d.schema=snap.schemaRevision;d.conflict=false;d.op=null;renderDraft();await loadWork();message("Lock recovered. Review and explicitly Save.")});
+$("undo").onclick=()=>run(async()=>{if(!lastEdit||!confirm("Undo your last saved cell edit if nobody has changed that cell?"))return;const d=lastEdit,snap=fail(await api.visibleSnapshot(d.tableId,{rowIds:[d.rowId]})),row=snap.rows[0];if(!row||row.mutationStamps[d.cellId]!==d.historyId)throw new Error("Cell changed; Undo is unsafe.");
+ const res=getToken(d.rowId,"reservation"),body={kind:"edit",expectedVersion:row.version,...(res?{reservationToken:res.token}:{})};
+ const edit=fail(await api.acquire(d.tableId,d.rowId,body));tokens.set(key(d.rowId,"edit"),{...edit,tableId:d.tableId});
+ try{fail(await api.undo(d.tableId,d.rowId,{historyId:d.historyId,expectedVersion:row.version,expectedSchemaRevision:snap.schemaRevision,editToken:edit.token,...(res?{reservationToken:res.token}:{}),operationId:crypto.randomUUID()}));lastEdit=null;message("Undo saved as a new history event.")}finally{const r=await api.release({rowId:d.rowId,kind:"edit",token:edit.token});if(r.ok)tokens.delete(key(d.rowId,"edit"));await loadWork();await refresh(true)}
+});
+async function finish(next){const l=activeReservation(),tok=l&&getToken(l.rowId,"reservation");if(!tok||draft)return;
+ if(next){const result=await finishAndNext(api,tId(),tok,q());if(result.released){tokens.delete(key(l.rowId,"reservation"));await loadWork()}const v=fail(result);if(v.next){page=v.next.page;selected=v.next.id;await refresh(true);document.querySelector(`tr[data-id="${selected}"]`)?.scrollIntoView({block:"nearest"});message("Next available row selected. Start Working explicitly.")}else{await refresh(true);message(v.reason==="end"?"No later available rows.":"Previous row is outside the current view; select a new customer.")}}
+ else{fail(await api.release({rowId:l.rowId,kind:"reservation",token:tok.token}));tokens.delete(key(l.rowId,"reservation"));await loadWork();await refresh(true);message("Reservation finished; assignment unchanged.")}
+}
+$("finish").onclick=()=>run(()=>finish(false));$("nextWork").onclick=()=>run(()=>finish(true));
+async function transfer(action){const row=currentRow();if(!row||!data)return;const t=tId(),res=getToken(row.id,"reservation"),body={rowIds:[row.id],action,expectedSchemaRevision:data.schemaRevision,...(action==="transfer"?{targetTableId:$("target").value}:{}),...(res?{reservationToken:res.token}:{})};const p=fail(await api.previewTransfer(t,body));if(p.lockedCount)throw new Error("Another active lease blocks this transfer.");if(!confirm(`Confirm ${action} of row #${row.rowNumber}?`))return;const result=fail(await api.transfer(t,body,p.previewToken,crypto.randomUUID()));await loadWork();await refresh(true);message(result.reservationReleased?"Transferred. Reservation released because the row is no longer accessible.":"Committed. Existing eligible reservation is preserved.")}
+$("transfer").onclick=()=>run(()=>transfer("transfer"));$("trash").onclick=()=>run(()=>transfer("trash"));
+$("team").onchange=()=>run(changeTeam);for(const id of ["table","view","size"])$(id).onchange=()=>run(explicitRefresh);
+$("apply").onclick=()=>run(explicitRefresh);$("search").onkeydown=e=>{if(e.key==="Enter")$("apply").click()};
+$("applyPending").onclick=()=>run(()=>refresh(true));$("prev").onclick=()=>run(async()=>{page--;selected=null;await refresh(true)});$("next").onclick=()=>run(async()=>{page++;selected=null;await refresh(true)});
+setInterval(async()=>{if(!online||busy)return;for(const l of [...tokens.values()]){
+  const res=getToken(l.rowId,"reservation");
+  try{const r=await api.renew(l.tableId,l.rowId,{kind:l.kind,token:l.token,...(l.kind==="edit"&&res?{reservationToken:res.token}:{})});if(!r.ok){if([409,423,404,403,401].includes(r.status)){tokens.delete(key(l.rowId,l.kind));if(draft?.rowId===l.rowId){draft.conflict=true;renderDraft()}}else setStatus("disconnected")}}
+  catch{setStatus("disconnected")}
+ }await loadWork();buttons()},18000);
+window.addEventListener("offline",()=>{setStatus("disconnected");message("Disconnected. Draft kept in this tab; writes paused.",true)});
+window.addEventListener("online",()=>{subscription?.refresh();schedule()});
+run(async()=>{actor=fail(await api.org.currentUser());$("identity").textContent=actor.displayName+" · "+actor.role;const teams=fail(await api.org.listTeams());options($("team"),teams,actor.teamId);if(["director","branchAdmin","teamAdmin"].includes(actor.role))$("view").value="personal";await changeTeam();await loadWork()});
+</script></body></html>
